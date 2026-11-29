@@ -88,7 +88,7 @@ async function main() {
   const inputPath = resolve(process.argv[2]), outputPath = resolve(process.argv[3]);
   try { await lstat(outputPath); fail('Output directory already exists; choose a new path'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const original = await readFile(inputPath, 'utf8');
-  const input = JSON.parse(original); validate(input);
+  const input = JSON.parse(original.replace(/^\uFEFF/, '')); validate(input);
   const result = render(input); // Complete validation and rendering before any output writes.
   await mkdir(outputPath); // Nonrecursive and exclusive: parent must already exist.
   await writeFile(resolve(outputPath, 'outline.svg'), result.svg, { flag: 'wx' });
