@@ -56,7 +56,14 @@ For the ZIP, extract the single `solidworks-design-partner/` directory there ins
 
 ## Release and limitations
 
-Run `python3 scripts/check_release.py` for local structure, links, privacy-pattern and manifest checks; `python3 scripts/check_release.py --package` also creates a deterministic installable ZIP under `dist/`. These checks cannot prove engineering correctness or detect all private information. Review publication contents as well.
+From the repository root, run the portable preview and release checks:
+
+```sh
+node --test tests/render-outline.test.mjs
+python3 -B scripts/check_release.py --package
+```
+
+Use `python` in place of `python3` if that is your Python 3 command. The renderer test checks that a UTF-8 BOM leaves the HTML and SVG unchanged and that the exported parameter file preserves the original input bytes. The release checker verifies structure, links, privacy patterns, and the manifest. The `--package` option also builds and verifies an installable ZIP under `dist/`. GitHub Actions runs both commands on Windows and Linux with Node.js 22 and Python 3.12. The checks run locally after checkout and toolchain setup, without npm or Python package installation. Review publication contents as well.
 
 No live SOLIDWORKS session, Windows VBA compiler, native CAD creation, rebuild, save/export or physical fit test was available in this release environment. The portable package is usable now; Windows acceptance remains a documented procedure. Text scenario evaluations use synthetic inputs and do not establish CAD correctness, automatic activation in every host, or physical performance. Source generation is distinct from execution and verified outputs.
 
