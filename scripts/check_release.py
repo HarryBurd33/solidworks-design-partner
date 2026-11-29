@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,16 +86,19 @@ def main():
     if args.package and not errors:
         archive = ROOT / "dist" / (NAME + "-1.1.0.zip")
         archive.parent.mkdir(exist_ok=True)
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-            for rel in files:
-                info = zipfile.ZipInfo(rel, (1980, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.external_attr = 0o100644 << 16
-                z.writestr(info, (ROOT / rel).read_bytes())
-        with zipfile.ZipFile(archive) as z:
-            assert z.testzip() is None
-            assert z.namelist() == list(files)
-            assert {rel: digest(z.read(rel)) for rel in z.namelist()} == files
+        with tempfile.TemporaryDirectory(dir=archive.parent) as stage:
+            candidate = Path(stage) / archive.name
+            with zipfile.ZipFile(candidate, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+                for rel in files:
+                    info = zipfile.ZipInfo(rel, (1980, 1, 1, 0, 0, 0))
+                    info.create_system = 3  # Encode POSIX mode bits on every build host.
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    info.external_attr = 0o100644 << 16
+                    z.writestr(info, (ROOT / rel).read_bytes())
+            with zipfile.ZipFile(candidate) as z:
+                if z.namelist() != list(files) or any(digest(z.read(rel)) != files[rel] for rel in files):
+                    raise ValueError("Staged archive differs from the release manifest")
+            candidate.replace(archive)
         output.update(zip=str(archive.relative_to(ROOT)), zip_sha256=digest(archive.read_bytes()), zip_verified=True)
     print(json.dumps(output, indent=2))
     return int(bool(errors))
